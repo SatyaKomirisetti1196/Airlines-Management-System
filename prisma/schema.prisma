@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator enums {
+  provider = "tsx ./prisma/enum-generator.ts"
+}
+
+model Admin {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  email    String @unique
+  password String
+
+  firstName String   @map("first_name")
+  lastName  String   @map("last_name")
+  street    String
+  city      String   @map("city")
+  state     String   @map("state")
+  zip       String   @map("zip")
+  dob       DateTime @map("dob")
+  phoneNo   String   @map("phone_number")
+
+  role UserRole @default(ADMIN)
+
+  @@map("admin")
+}
+
+model User {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  email    String @unique
+  password String
+
+  firstName String   @map("first_name")
+  lastName  String   @map("last_name")
+  street    String
+  city      String   @map("city")
+  state     String   @map("state")
+  zip       String   @map("zip")
+  dob       DateTime @map("dob")
+  phoneNo   String   @map("phone_number")
+
+  role UserRole @default(USER)
+
+  bookings Booking[]
+  payments Payment[]
+
+  @@map("user")
+}
+
+model Airline {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  name    String   @unique
+  flights Flight[]
+
+  @@map("airline")
+}
+
+model AirPlaneModel {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  name String @unique
+
+  economySeats    Int @default(0) @map("economy_seats")
+  businessSeats   Int @default(0) @map("business_seats")
+  firstClassSeats Int @default(0) @map("first_class_seats")
+
+  flights Flight[]
+
+  @@map("airplane_model")
+}
+
+model Flight {
+  id       String @id @default(auto()) @map("_id") @db.ObjectId
+  flightNo String @unique
+
+  departureTime DateTime @map("departure_time")
+  arrivalTime   DateTime @map("arrival_time")
+
+  duration Float
+
+  departureCity String @map("departure_city")
+  arrivalCity   String @map("arrival_city")
+
+  economyPrice    Float @map("economy_price")
+  businessPrice   Float @map("business_price")
+  firstClassPrice Float @map("first_class_price")
+
+  economySeats             Int @default(0) @map("economy_seats")
+  businessSeats            Int @default(0) @map("business_seats")
+  firstClassSeats          Int @default(0) @map("first_class_seats")
+  availableEconomySeats    Int @default(0) @map("available_economy_seats")
+  availableBusinessSeats   Int @default(0) @map("available_business_seats")
+  availableFirstClassSeats Int @default(0) @map("available_first_class_seats")
+
+  isRoundTrip Boolean @default(false) @map("is_round_trip")
+
+  returnFlight    Flight?  @relation("RoundTrip", fields: [returnFlightId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  returnFlightId  String?  @map("return_flight_id") @db.ObjectId
+  outboundFlights Flight[] @relation("RoundTrip")
+
+  bookings Booking[]
+
+  airline   Airline @relation(fields: [airlineId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  airlineId String  @db.ObjectId
+
+  airplaneModel   AirPlaneModel @relation(fields: [airplaneModelId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  airplaneModelId String        @db.ObjectId
+
+  @@index([returnFlightId])
+  @@map("flight")
+}
+
+model Booking {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  bookingDate DateTime @default(now()) @map("booking_date")
+
+  passengers Passenger[]
+  totalPrice Float
+  payment    Payment?
+
+  flight   Flight @relation(fields: [flightId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  flightId String @db.ObjectId
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId String @db.ObjectId
+
+  status       BookingStatus
+  refundAmount Float?
+
+  @@map("booking")
+}
+
+model Passenger {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  firstName   String      @map("first_name")
+  lastName    String      @map("last_name")
+  dob         DateTime    @map("dob")
+  ageCategory AgeCategory
+  seatClass   SeatClass
+
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  bookingId String  @db.ObjectId
+
+  @@map("passenger")
+}
+
+model Payment {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  amount      Float
+  paymentDate DateTime      @default(now()) @map("payment_date")
+  method      PaymentMethod @default(CREDIT_CARD)
+
+  booking   Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  bookingId String?  @unique @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  userId    String   @db.ObjectId
+
+  @@map("payment")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum SeatClass {
+  ECONOMY
+  BUSINESS
+  FIRST_CLASS
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  DEBIT_CARD
+  CASH
+}
+
+enum AgeCategory {
+  ADULT
+  CHILD
+  INFANT
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
